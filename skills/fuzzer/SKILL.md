@@ -17,6 +17,10 @@ python -m modules.fuzzer --target https://t.test/api \
 
 Multiple `--target` flags for multiple directories. `--json` dumps the result.
 
+`--show-wordlists` prints the bundled lists with their entry counts and which
+one the CLI falls back to. Entry counts are what a run actually walks: comments
+and duplicates are dropped when the file loads.
+
 ## Limits are scope data
 
 `rate_per_sec` and `wordlist` are **required**. They come from the engagement
@@ -42,7 +46,7 @@ in size:
 | List | Entries | Contents | Pick it when |
 |---|---|---|---|
 | `quickhits.txt` | 2,571 | Config, backup, VCS and credential files: `.env`, `.git/config`, `wp-config.php.bak` | Always worth a pass. Highest signal per request, cheapest to finish |
-| `common.txt` | 4,752 | Mixed directories and filenames, alphabetical | You know nothing about the target yet |
+| `common.txt` | 4,751 | Mixed directories and filenames, alphabetical | You know nothing about the target yet |
 | `raft-small-files.txt` | 11,424 | Filenames only, almost no directories | The crawl already mapped the tree and you want files inside a known directory |
 | `raft-small-directories.txt` | 20,115 | Directory names | Mapping structure from the site root |
 | `raft-medium-directories.txt` | 29,999 | Directory names, wider set | Only when the scope affords this much for one directory |

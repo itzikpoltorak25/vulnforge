@@ -30,9 +30,7 @@ async def fuzz(
     result = FuzzResult(targets=targets, words_total=len(words) * len(targets))
     stopped: StopReason = "exhausted"
     deadline = (
-        float("inf")
-        if config.max_duration_s is None
-        else time.monotonic() + config.max_duration_s
+        float("inf") if config.max_duration_s is None else time.monotonic() + config.max_duration_s
     )
 
     def charge(logs: list) -> None:
