@@ -13,7 +13,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--target", action="append", required=True, metavar="URL")
     parser.add_argument("--rate", type=float, required=True, metavar="REQ_PER_SEC")
     parser.add_argument("--max-requests", type=int, default=None, metavar="N")
-    parser.add_argument("--max-duration", type=float, required=True, metavar="SECONDS")
+    parser.add_argument("--max-duration", type=float, default=None, metavar="SECONDS")
     parser.add_argument("--wordlist", default=str(DEFAULT_WORDLIST))
     parser.add_argument("--ext", default="", metavar="php,html", help="comma-separated")
     parser.add_argument("--concurrency", type=int, default=5)
