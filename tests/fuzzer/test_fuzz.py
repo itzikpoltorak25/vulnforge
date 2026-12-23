@@ -130,8 +130,8 @@ async def test_rate_limit_spaces_requests(tmp_path):
     assert elapsed >= 0.24, f"limiter did not throttle: {elapsed:.3f}s"
 
 
-@pytest.mark.parametrize("missing", ["rate_per_sec", "max_duration_s", "wordlist"])
-def test_limits_are_required(tmp_path, missing):
+@pytest.mark.parametrize("missing", ["rate_per_sec", "wordlist"])
+def test_only_rate_and_wordlist_are_required(tmp_path, missing):
     kwargs = {
         "targets": ["http://t.test/"],
         "wordlist": tmp_path / "words.txt",
@@ -149,6 +149,16 @@ async def test_no_request_cap_is_the_default(tmp_path):
 
     assert result.requests_sent == 6
     assert result.stopped_reason == "exhausted"
+
+
+async def test_runs_until_the_wordlist_ends_by_default(tmp_path):
+    result = await fuzz(
+        make_config(tmp_path, max_duration_s=None, max_requests=None),
+        transport=transport(),
+    )
+
+    assert result.stopped_reason == "exhausted"
+    assert (result.words_done, result.words_total) == (3, 3)
 
 
 async def test_words_accounting_shows_partial_runs(tmp_path):

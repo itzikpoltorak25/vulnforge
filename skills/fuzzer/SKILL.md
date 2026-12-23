@@ -12,21 +12,31 @@ site links to; the fuzzer finds what it does not.
 
 ```
 python -m modules.fuzzer --target https://t.test/api \
-    --rate 10 --max-duration 300 --wordlist modules/fuzzer/data/quickhits.txt
+    --rate 10 --wordlist modules/fuzzer/data/quickhits.txt
 ```
 
 Multiple `--target` flags for multiple directories. `--json` dumps the result.
 
+`--show-wordlists` prints the bundled lists with their entry counts and which
+one the CLI falls back to. Entry counts are what a run actually walks: comments
+and duplicates are dropped when the file loads.
+
 ## Limits are scope data
 
-`rate_per_sec`, `max_duration_s` and `wordlist` are **required**. They come
-from the engagement scope, not from this module — a missing one raises instead
-of falling back to a default. Nothing here decides how hard to hit a target.
+`rate_per_sec` and `wordlist` are **required**. They come from the engagement
+scope, not from this module — a missing one raises instead of falling back to
+a default.
 
-`max_requests` is optional and unset by default, because it truncates a list
-on an arbitrary boundary and leaves you with a partial sweep that looks
-complete. Time is the honest cap. If the scope states a request count, set it
-and the run reports `words_done / words_total` so the shortfall is visible.
+Rate is the only limit the *target* needs, so it is the only mandatory one.
+`max_duration_s` and `max_requests` both protect the operator's schedule, not
+the target, so both are unset by default: the run goes until the wordlist
+ends. Set them when the scope states a window ("you have 20 minutes") or a
+request count, and the result reports `words_done / words_total` so any cut
+run announces the shortfall instead of looking finished.
+
+Why not cap by default: these lists are alphabetical, and both caps truncate
+mid-list. A `common.txt` run cut at 400 requests only ever tests the `a`
+entries, and nothing in the output would say so.
 
 ## Choosing a wordlist
 
@@ -36,7 +46,7 @@ in size:
 | List | Entries | Contents | Pick it when |
 |---|---|---|---|
 | `quickhits.txt` | 2,571 | Config, backup, VCS and credential files: `.env`, `.git/config`, `wp-config.php.bak` | Always worth a pass. Highest signal per request, cheapest to finish |
-| `common.txt` | 4,752 | Mixed directories and filenames, alphabetical | You know nothing about the target yet |
+| `common.txt` | 4,751 | Mixed directories and filenames, alphabetical | You know nothing about the target yet |
 | `raft-small-files.txt` | 11,424 | Filenames only, almost no directories | The crawl already mapped the tree and you want files inside a known directory |
 | `raft-small-directories.txt` | 20,115 | Directory names | Mapping structure from the site root |
 | `raft-medium-directories.txt` | 29,999 | Directory names, wider set | Only when the scope affords this much for one directory |
