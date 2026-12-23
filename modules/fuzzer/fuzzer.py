@@ -14,7 +14,7 @@ from modules.fuzzer.wordlist import load_words
 
 
 def _blocked(result: FuzzResult, config: FuzzConfig, deadline: float) -> StopReason | None:
-    if result.requests_sent >= config.max_requests:
+    if config.max_requests is not None and result.requests_sent >= config.max_requests:
         return "max_requests"
     if time.monotonic() >= deadline:
         return "time_budget"
@@ -27,7 +27,7 @@ async def fuzz(
     words = load_words(config.wordlist, extensions=config.extensions)
     targets = [target.rstrip("/") for target in config.targets]
 
-    result = FuzzResult(targets=targets)
+    result = FuzzResult(targets=targets, words_total=len(words) * len(targets))
     stopped: StopReason = "exhausted"
     deadline = time.monotonic() + config.max_duration_s
 
@@ -41,7 +41,8 @@ async def fuzz(
             stop = _blocked(result, config, deadline)
             baseline = Baseline()
             if stop is None and config.calibration_samples:
-                if result.requests_sent + config.calibration_samples > config.max_requests:
+                cap = config.max_requests
+                if cap is not None and result.requests_sent + config.calibration_samples > cap:
                     stop = "max_requests"
                 else:
                     baseline, logs = await build_baseline(
@@ -59,10 +60,12 @@ async def fuzz(
                     stopped = stop
                     break
 
-                remaining = config.max_requests - result.requests_sent
-                size = min(config.concurrency, remaining)
+                size = config.concurrency
+                if config.max_requests is not None:
+                    size = min(size, config.max_requests - result.requests_sent)
                 batch = words[index : index + size]
                 index += len(batch)
+                result.words_done += len(batch)
 
                 fetched = await asyncio.gather(
                     *(client.get(f"{target}/{quote(word.lstrip('/'), safe='/')}") for word in batch)

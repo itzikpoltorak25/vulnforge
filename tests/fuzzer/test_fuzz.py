@@ -130,7 +130,7 @@ async def test_rate_limit_spaces_requests(tmp_path):
     assert elapsed >= 0.24, f"limiter did not throttle: {elapsed:.3f}s"
 
 
-@pytest.mark.parametrize("missing", ["rate_per_sec", "max_requests", "max_duration_s"])
+@pytest.mark.parametrize("missing", ["rate_per_sec", "max_duration_s", "wordlist"])
 def test_limits_are_required(tmp_path, missing):
     kwargs = {
         "targets": ["http://t.test/"],
@@ -142,6 +142,22 @@ def test_limits_are_required(tmp_path, missing):
     del kwargs[missing]
     with pytest.raises(ValueError, match=missing):
         FuzzConfig(**kwargs)
+
+
+async def test_no_request_cap_is_the_default(tmp_path):
+    result = await fuzz(make_config(tmp_path, max_requests=None), transport=transport())
+
+    assert result.requests_sent == 6
+    assert result.stopped_reason == "exhausted"
+
+
+async def test_words_accounting_shows_partial_runs(tmp_path):
+    full = await fuzz(make_config(tmp_path), transport=transport())
+    assert (full.words_done, full.words_total) == (3, 3)
+
+    cut = await fuzz(make_config(tmp_path, max_requests=5), transport=transport())
+    assert cut.stopped_reason == "max_requests"
+    assert cut.words_done < cut.words_total
 
 
 def test_non_http_target_is_rejected(tmp_path):

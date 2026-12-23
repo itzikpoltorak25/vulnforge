@@ -5,9 +5,11 @@ pinned at commit `0aa4d39c6516` (master), path `Discovery/Web-Content/`.
 
 | File | Entries | Use |
 |---|---|---|
-| `common.txt` | 4,752 | Default. Broad path discovery |
-| `raft-small-directories.txt` | 20,115 | Directory-focused, when the budget allows |
-| `quickhits.txt` | 2,571 | High signal: config files, backups, VCS metadata |
+| `quickhits.txt` | 2,571 | Config, backup, VCS and credential files |
+| `common.txt` | 4,752 | Mixed directories and filenames, the general baseline |
+| `raft-small-files.txt` | 11,424 | Filenames, for fuzzing inside an already-mapped directory |
+| `raft-small-directories.txt` | 20,115 | Directory names, for mapping structure from the root |
+| `raft-medium-directories.txt` | 29,999 | Directory names, wider set, expensive |
 
 Redistributed under the MIT licence in `LICENSE`, same as upstream.
 

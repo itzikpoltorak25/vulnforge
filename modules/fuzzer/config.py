@@ -14,11 +14,11 @@ DEFAULT_WORDLIST = Path(__file__).parent / "data" / "common.txt"
 
 class FuzzConfig(BaseModel):
     targets: list[str] = Field(min_length=1)
-    wordlist: Path = DEFAULT_WORDLIST
+    wordlist: Path
 
     rate_per_sec: float = Field(gt=0)
-    max_requests: int = Field(ge=1)
     max_duration_s: float = Field(gt=0)
+    max_requests: int | None = Field(default=None, ge=1)
 
     concurrency: int = Field(default=5, ge=1)
     extensions: list[str] = Field(default_factory=list)

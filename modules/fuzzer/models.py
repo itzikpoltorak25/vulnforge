@@ -29,6 +29,8 @@ class FuzzResult(BaseModel):
     targets: list[str] = Field(default_factory=list)
     hits: list[Hit] = Field(default_factory=list)
     requests: list[FuzzRequest] = Field(default_factory=list)
+    words_total: int = 0
+    words_done: int = 0
     requests_sent: int = 0
     filtered: int = 0
     stopped_reason: StopReason = "exhausted"

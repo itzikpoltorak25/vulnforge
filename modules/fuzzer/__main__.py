@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+from pathlib import Path
 
 from modules.fuzzer.config import DEFAULT_WORDLIST, FuzzConfig
 from modules.fuzzer.fuzzer import fuzz
@@ -11,7 +12,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m modules.fuzzer")
     parser.add_argument("--target", action="append", required=True, metavar="URL")
     parser.add_argument("--rate", type=float, required=True, metavar="REQ_PER_SEC")
-    parser.add_argument("--max-requests", type=int, required=True)
+    parser.add_argument("--max-requests", type=int, default=None, metavar="N")
     parser.add_argument("--max-duration", type=float, required=True, metavar="SECONDS")
     parser.add_argument("--wordlist", default=str(DEFAULT_WORDLIST))
     parser.add_argument("--ext", default="", metavar="php,html", help="comma-separated")
@@ -38,8 +39,10 @@ def main(argv: list[str] | None = None) -> int:
 
     print(
         f"{len(result.hits)} hits, {result.filtered} filtered, "
+        f"{result.words_done}/{result.words_total} words, "
         f"{result.requests_sent} requests, stopped: {result.stopped_reason}"
     )
+    print(f"  wordlist: {Path(config.wordlist).name}")
     for hit in result.hits:
         print(f"  {hit.status} {hit.length:>7} {hit.url}")
     return 0
