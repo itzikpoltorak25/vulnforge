@@ -17,7 +17,7 @@ class FuzzConfig(BaseModel):
     wordlist: Path
 
     rate_per_sec: float = Field(gt=0)
-    max_duration_s: float = Field(gt=0)
+    max_duration_s: float | None = Field(default=None, gt=0)
     max_requests: int | None = Field(default=None, ge=1)
 
     concurrency: int = Field(default=5, ge=1)
