@@ -4,9 +4,7 @@ from pydantic import BaseModel, Field, field_validator
 
 
 class CrawlConfig(BaseModel):
-    """Knobs for one crawl. Defaults are deliberately gentle: the crawl
-    should never be the phase that eats the scan's time or the target's
-    capacity."""
+    """Knobs for one crawl."""
 
     start_url: str
     max_depth: int = Field(default=3, ge=0)
