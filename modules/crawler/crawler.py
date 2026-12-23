@@ -1,0 +1,127 @@
+"""The crawl loop: breadth-first, bounded by pages and wall clock."""
+
+import asyncio
+import time
+from urllib.parse import urljoin, urlsplit
+
+import httpx
+
+from modules.crawler import extract, js
+from modules.crawler.config import CrawlConfig
+from modules.crawler.fetcher import FetchedPage, Fetcher
+from modules.crawler.frontier import Frontier, normalize, query_params
+from modules.crawler.models import CrawlResult, Endpoint, SourceKind, StopReason
+
+JS_SUFFIXES = (".js", ".mjs", ".cjs")
+
+
+def _page_kind(page: FetchedPage) -> str:
+    content_type = page.content_type.split(";")[0].strip().lower()
+    if "javascript" in content_type or "ecmascript" in content_type:
+        return "js"
+    if urlsplit(page.final_url).path.lower().endswith(JS_SUFFIXES):
+        return "js"
+    if "html" in content_type or not content_type:
+        return "html"
+    return "other"
+
+
+async def crawl(
+    config: CrawlConfig, *, transport: httpx.AsyncBaseTransport | None = None
+) -> CrawlResult:
+    """Crawl one site and return every endpoint found, plus a request log."""
+    start = normalize(config.start_url) or config.start_url
+    result = CrawlResult(start_url=start)
+    frontier = Frontier(start, max_depth=config.max_depth)
+    frontier.push(start, depth=0, parent=None)
+    result.endpoints.append(Endpoint(url=start, source="seed", depth=0))
+
+    deadline = time.monotonic() + config.max_duration_s
+    stopped: StopReason = "exhausted"
+
+    def record(
+        url: str, *, source: SourceKind, depth: int, parent: str, method: str | None = None
+    ) -> None:
+        canonical = normalize(url)
+        if canonical is None:
+            return
+        if "EXPR" in canonical:  # runtime-built route: reportable, not fetchable
+            result.endpoints.append(
+                Endpoint(
+                    url=canonical,
+                    source=source,
+                    depth=depth,
+                    parent=parent,
+                    method=method,
+                    query_params=query_params(canonical),
+                )
+            )
+            return
+        if frontier.push(url, depth=depth, parent=parent):
+            result.endpoints.append(
+                Endpoint(
+                    url=canonical,
+                    source=source,
+                    depth=depth,
+                    parent=parent,
+                    method=method,
+                    query_params=query_params(canonical),
+                )
+            )
+
+    async with Fetcher(config, transport=transport) as fetcher:
+        while True:
+            if result.pages_fetched >= config.max_pages:
+                stopped = "max_pages"
+                break
+            if time.monotonic() >= deadline:
+                stopped = "time_budget"
+                break
+
+            remaining = config.max_pages - result.pages_fetched
+            batch = frontier.pop_batch(min(config.concurrency, remaining))
+            if not batch:
+                stopped = "exhausted"
+                break
+
+            fetched = await asyncio.gather(
+                *(fetcher.fetch(item.url, depth=item.depth) for item in batch)
+            )
+
+            for item, (page, log) in zip(batch, fetched, strict=True):
+                result.pages_fetched += 1
+                result.requests.append(log)
+
+                if page.final_url != page.url:  # redirect target is its own endpoint
+                    record(
+                        page.final_url,
+                        source="redirect",
+                        depth=item.depth + 1,
+                        parent=item.url,
+                    )
+                if not page.ok or page.text is None:
+                    continue
+
+                child_depth = item.depth + 1
+                kind = _page_kind(page)
+
+                if kind == "js":
+                    for raw in js.extract_endpoints(page.text.encode()):
+                        record(
+                            urljoin(page.final_url, raw),
+                            source="js",
+                            depth=child_depth,
+                            parent=page.final_url,
+                        )
+                elif kind == "html":
+                    for url, method in extract.html_links(page.text, page.final_url):
+                        record(
+                            url,
+                            source="html",
+                            depth=child_depth,
+                            parent=page.final_url,
+                            method=method,
+                        )
+
+    result.stopped_reason = stopped
+    return result

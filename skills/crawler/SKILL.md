@@ -1,0 +1,76 @@
+---
+name: crawler
+description: Use when discovering a target's endpoints before running scan modules.
+---
+
+# Crawler
+
+Finds the endpoints of an authorized target by walking the site and reading
+its JavaScript. It is the first phase of a scan and the input every vuln
+module consumes.
+
+## Running it
+
+Smoke run, human or agent driven:
+
+```
+python -m modules.crawler https://target.test --max-pages 200 --rate 5
+```
+
+Add `--json` for the full `CrawlResult`. In code:
+
+```python
+from modules.crawler import CrawlConfig, crawl
+
+result = await crawl(CrawlConfig(start_url="https://target.test", max_pages=200))
+```
+
+Pass `transport=httpx.MockTransport(...)` to `crawl()` when testing. Never
+hit a real host from a test.
+
+## Knobs
+
+| Field | Default | Why you would change it |
+|---|---|---|
+| `max_depth` | 3 | Deeper is rarely worth the budget; most apps are 2 clicks deep |
+| `max_pages` | 500 | Hard cap on fetched pages, the main cost lever |
+| `max_duration_s` | 180 | Wall-clock cap. A crawl must never eat the scan budget |
+| `rate_per_sec` | 5 | Requests per second, evenly spaced, per crawl |
+| `concurrency` | 5 | In-flight requests; the rate limiter still governs pacing |
+| `timeout_s` | 10 | Per request |
+
+`rate_per_sec` and `concurrency` are separate on purpose: concurrency keeps
+the pipe full, the limiter decides how fast the pipe drains. Raising
+concurrency without raising the rate buys nothing.
+
+## What it returns
+
+`CrawlResult`:
+
+- `endpoints` — deduplicated, normalized URLs. Each carries `source`
+  (`seed`, `html`, `js`, `redirect`), `depth`, `parent`, and `query_params`.
+- `requests` — one `RequestLog` per outbound request: status, duration,
+  bytes, error. This is the audit trail, do not drop it.
+- `pages_fetched`, `stopped_reason` (`exhausted`, `max_pages`, `time_budget`).
+
+Routes built at runtime appear with `EXPR` in place of the unknown part,
+e.g. `/api/v1/products/EXPR/reviews`. They are reported but never fetched —
+there is no valid request to make. Feed them to the fuzzer with the `EXPR`
+segment replaced by a wordlist entry.
+
+## Boundaries
+
+No browser, no rendering. JavaScript is parsed, never executed. That means:
+
+- URLs assembled from server responses are invisible.
+- Bundles served only after login are invisible. There is no auth support yet.
+- Forms are recorded with their method but only ever fetched with GET.
+
+When a target's endpoint count looks wrong for what the app visibly does,
+that is the signal to add a browser fetcher, not to widen the crawl.
+
+## Contract for module authors
+
+Treat `endpoints` as untrusted input. It is attacker-influenced data: a target
+can point it anywhere in scope. Re-validate scope before probing, and never
+follow a discovered URL to a host the operator did not authorize.
