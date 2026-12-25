@@ -11,7 +11,6 @@ from modules.fuzzer.config import FuzzConfig
 from modules.fuzzer.fetcher import Client
 from modules.fuzzer.models import FuzzResult, Hit, StopReason
 from modules.fuzzer.wordlist import load_words
-from modules.scope.models import Scope
 from modules.scope.transport import ScopeTransport
 
 
@@ -24,25 +23,21 @@ def _blocked(result: FuzzResult, config: FuzzConfig, deadline: float) -> StopRea
 
 
 async def fuzz(
-    config: FuzzConfig,
-    *,
-    scope: Scope | None = None,
-    transport: httpx.AsyncBaseTransport | None = None,
+    config: FuzzConfig, *, transport: httpx.AsyncBaseTransport | None = None
 ) -> FuzzResult:
     targets = [target.rstrip("/") for target in config.targets]
+    scope = config.scope
     result = FuzzResult(targets=targets)
 
-    guard: ScopeTransport | None = None
-    if scope is not None:
-        for target in targets:
-            verdict = scope.allows(target)
-            if not verdict.allowed:
-                result.denied.append(f"{target} — {verdict.reason}")
-        if result.denied:
-            result.stopped_reason = "out_of_scope"
-            return result
-        guard = ScopeTransport(scope, transport)
-        transport = guard
+    for target in targets:
+        verdict = scope.allows(target)
+        if not verdict.allowed:
+            result.denied.append(f"{target} — {verdict.reason}")
+    if result.denied:
+        result.stopped_reason = "out_of_scope"
+        return result
+    guard = ScopeTransport(scope, transport)
+    transport = guard
 
     words = load_words(config.wordlist, extensions=config.extensions)
     result.words_total = len(words) * len(targets)
@@ -106,6 +101,5 @@ async def fuzz(
                 break
 
     result.stopped_reason = stopped
-    if guard is not None:
-        result.denied.extend(guard.denied)
+    result.denied.extend(guard.denied)
     return result

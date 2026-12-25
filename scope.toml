@@ -1,0 +1,14 @@
+# What this scan is allowed to touch. Nothing outside these rules is ever
+# requested — the check happens before the request leaves the process.
+#
+# Currently the local Juice Shop lab only. Add a [[targets]] block per host;
+# `host = "*.example.com"` covers subdomains but not the apex.
+
+[[targets]]
+host = "127.0.0.1"
+ports = [3000]
+schemes = ["http"]
+
+[limits]
+rate_per_sec = 50
+max_duration_s = 1200

@@ -24,21 +24,20 @@ from modules.crawler import CrawlConfig, crawl
 from modules.scope import load_scope
 
 result = await crawl(
-    CrawlConfig(start_url="https://target.test", max_pages=200),
-    scope=load_scope("scope.toml"),
+    CrawlConfig(start_url="https://target.test", max_pages=200, scope=load_scope("scope.toml"))
 )
 ```
 
-Pass `transport=httpx.MockTransport(...)` to `crawl()` when testing. Never
-hit a real host from a test.
+`scope` is a required field of `CrawlConfig`, not an optional argument — a
+config that cannot name its scope cannot be built, so no call path can crawl
+unscoped. Pass `transport=httpx.MockTransport(...)` when testing; never hit a
+real host from a test.
 
 ## Scope is enforced, not advisory
 
-`--scope` defaults to `scope.toml` and the run will not start without it
-(`scope.toml` is gitignored; `scope.example.toml` is the template).
-
-The seed is checked before the first request. Out of scope means nothing is
-sent at all:
+`--scope` defaults to `scope.toml` (committed, currently the local Juice Shop
+lab). The seed is checked before the first request — out of scope means
+nothing is sent at all:
 
 ```
 $ python -m modules.crawler http://127.0.0.1:8888/

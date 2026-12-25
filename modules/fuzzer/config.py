@@ -9,12 +9,15 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field, field_validator
 
+from modules.scope.models import Scope
+
 DEFAULT_WORDLIST = Path(__file__).parent / "data" / "common.txt"
 
 
 class FuzzConfig(BaseModel):
     targets: list[str] = Field(min_length=1)
     wordlist: Path
+    scope: Scope  # required: a run that cannot name its scope does not start
 
     rate_per_sec: float = Field(gt=0)
     max_duration_s: float | None = Field(default=None, gt=0)
