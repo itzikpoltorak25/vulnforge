@@ -6,6 +6,9 @@ import pytest
 
 from modules.fuzzer.config import FuzzConfig
 from modules.fuzzer.fuzzer import fuzz
+from modules.scope.models import Scope, TargetRule
+
+LAB_SCOPE = Scope(targets=[TargetRule(host="t.test")])
 
 PAGES = {
     "/admin": "admin panel content here",
@@ -32,6 +35,7 @@ def make_config(tmp_path, words="admin\nmissing\nnope\n", **overrides) -> FuzzCo
     base = {
         "targets": ["http://t.test/"],
         "wordlist": wordlist,
+        "scope": LAB_SCOPE,
         "rate_per_sec": 1000.0,
         "max_requests": 100,
         "max_duration_s": 10.0,
@@ -130,11 +134,12 @@ async def test_rate_limit_spaces_requests(tmp_path):
     assert elapsed >= 0.24, f"limiter did not throttle: {elapsed:.3f}s"
 
 
-@pytest.mark.parametrize("missing", ["rate_per_sec", "wordlist"])
-def test_only_rate_and_wordlist_are_required(tmp_path, missing):
+@pytest.mark.parametrize("missing", ["rate_per_sec", "wordlist", "scope"])
+def test_only_rate_wordlist_and_scope_are_required(tmp_path, missing):
     kwargs = {
         "targets": ["http://t.test/"],
         "wordlist": tmp_path / "words.txt",
+        "scope": LAB_SCOPE,
         "rate_per_sec": 10.0,
         "max_requests": 100,
         "max_duration_s": 10.0,

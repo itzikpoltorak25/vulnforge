@@ -11,7 +11,6 @@ from modules.crawler.config import CrawlConfig
 from modules.crawler.fetcher import FetchedPage, Fetcher
 from modules.crawler.frontier import Frontier, normalize, query_params
 from modules.crawler.models import CrawlResult, Endpoint, SourceKind, StopReason
-from modules.scope.models import Scope
 from modules.scope.transport import ScopeTransport
 
 JS_SUFFIXES = (".js", ".mjs", ".cjs")
@@ -29,25 +28,20 @@ def _page_kind(page: FetchedPage) -> str:
 
 
 async def crawl(
-    config: CrawlConfig,
-    *,
-    scope: Scope | None = None,
-    transport: httpx.AsyncBaseTransport | None = None,
+    config: CrawlConfig, *, transport: httpx.AsyncBaseTransport | None = None
 ) -> CrawlResult:
     """Crawl one site and return every endpoint found, plus a request log."""
     start = normalize(config.start_url) or config.start_url
+    scope = config.scope
     result = CrawlResult(start_url=start)
 
-    if scope is not None:
-        verdict = scope.allows(start)
-        if not verdict.allowed:
-            result.stopped_reason = "out_of_scope"
-            result.denied.append(f"{start} — {verdict.reason}")
-            return result
-        guard = ScopeTransport(scope, transport)
-        transport = guard
-    else:
-        guard = None
+    verdict = scope.allows(start)
+    if not verdict.allowed:
+        result.stopped_reason = "out_of_scope"
+        result.denied.append(f"{start} — {verdict.reason}")
+        return result
+    guard = ScopeTransport(scope, transport)
+    transport = guard
 
     frontier = Frontier(start, max_depth=config.max_depth)
     frontier.push(start, depth=0, parent=None)
@@ -62,7 +56,7 @@ async def crawl(
         canonical = normalize(url)
         if canonical is None:
             return
-        if scope is not None and not scope.allows(canonical).allowed:
+        if not scope.allows(canonical).allowed:
             return  # never enters the frontier, so it can never be fetched
         if "EXPR" in canonical:  # runtime-built route: reportable, not fetchable
             result.endpoints.append(
@@ -143,6 +137,5 @@ async def crawl(
                         )
 
     result.stopped_reason = stopped
-    if guard is not None:
-        result.denied.extend(guard.denied)
+    result.denied.extend(guard.denied)
     return result

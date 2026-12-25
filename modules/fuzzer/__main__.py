@@ -62,6 +62,7 @@ def main(argv: list[str] | None = None) -> int:
     config = FuzzConfig(
         targets=args.target,
         wordlist=args.wordlist,
+        scope=scope,
         rate_per_sec=args.rate,
         max_requests=args.max_requests,
         max_duration_s=args.max_duration,
@@ -69,7 +70,7 @@ def main(argv: list[str] | None = None) -> int:
         concurrency=args.concurrency,
         calibration_samples=args.calibration,
     )
-    result = asyncio.run(fuzz(config, scope=scope))
+    result = asyncio.run(fuzz(config))
 
     if args.json:
         print(result.model_dump_json(indent=2))

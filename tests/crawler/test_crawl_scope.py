@@ -15,7 +15,13 @@ def lab_scope() -> Scope:
 
 
 def config(url: str) -> CrawlConfig:
-    return CrawlConfig(start_url=url, max_pages=20, max_duration_s=5.0, rate_per_sec=1000.0)
+    return CrawlConfig(
+        start_url=url,
+        scope=lab_scope(),
+        max_pages=20,
+        max_duration_s=5.0,
+        rate_per_sec=1000.0,
+    )
 
 
 def recording_handler(seen: list[str], body: str = "<html><a href='/a'>a</a></html>"):
@@ -29,9 +35,7 @@ def recording_handler(seen: list[str], body: str = "<html><a href='/a'>a</a></ht
 async def test_out_of_scope_seed_refuses_before_any_request():
     seen: list[str] = []
     result = await crawl(
-        config(OUT_OF_SCOPE),
-        scope=lab_scope(),
-        transport=httpx.MockTransport(recording_handler(seen)),
+        config(OUT_OF_SCOPE), transport=httpx.MockTransport(recording_handler(seen))
     )
 
     assert result.stopped_reason == "out_of_scope"
@@ -44,9 +48,7 @@ async def test_out_of_scope_seed_refuses_before_any_request():
 
 async def test_in_scope_seed_still_crawls():
     seen: list[str] = []
-    result = await crawl(
-        config(IN_SCOPE), scope=lab_scope(), transport=httpx.MockTransport(recording_handler(seen))
-    )
+    result = await crawl(config(IN_SCOPE), transport=httpx.MockTransport(recording_handler(seen)))
 
     assert result.stopped_reason == "exhausted"
     assert seen
@@ -61,9 +63,7 @@ async def test_off_host_link_is_recorded_neither_as_endpoint_nor_request():
         seen.append(str(request.url))
         return httpx.Response(200, text=body, headers={"content-type": "text/html"})
 
-    result = await crawl(
-        config(IN_SCOPE), scope=lab_scope(), transport=httpx.MockTransport(handler)
-    )
+    result = await crawl(config(IN_SCOPE), transport=httpx.MockTransport(handler))
 
     urls = [endpoint.url for endpoint in result.endpoints]
     assert f"{IN_SCOPE}/a" in urls
@@ -80,9 +80,7 @@ async def test_off_host_redirect_is_denied_not_followed():
             return httpx.Response(302, headers={"location": "http://evil.test/landing"})
         return httpx.Response(200, text="should not be reached")
 
-    result = await crawl(
-        config(IN_SCOPE), scope=lab_scope(), transport=httpx.MockTransport(handler)
-    )
+    result = await crawl(config(IN_SCOPE), transport=httpx.MockTransport(handler))
 
     assert not any("evil.test" in url for url in seen)
     assert any("evil.test" in note for note in result.denied)

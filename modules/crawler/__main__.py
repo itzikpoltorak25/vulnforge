@@ -37,13 +37,14 @@ def main(argv: list[str] | None = None) -> int:
 
     config = CrawlConfig(
         start_url=args.url,
+        scope=scope,
         max_depth=args.max_depth,
         max_pages=args.max_pages,
         max_duration_s=args.max_duration,
         rate_per_sec=args.rate,
         concurrency=args.concurrency,
     )
-    result = asyncio.run(crawl(config, scope=scope))
+    result = asyncio.run(crawl(config))
 
     if args.json:
         print(result.model_dump_json(indent=2))

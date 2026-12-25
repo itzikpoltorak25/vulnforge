@@ -11,12 +11,14 @@ def lab_scope() -> Scope:
     return Scope(targets=[TargetRule(host="127.0.0.1", ports=[3000], schemes=["http"])])
 
 
-def make_config(tmp_path, targets: list[str]) -> FuzzConfig:
-    wordlist = tmp_path / "words.txt"
-    wordlist.write_text("admin\nlogin\n", encoding="utf-8")
+def make_config(tmp_path, targets: list[str], wordlist: str | None = None) -> FuzzConfig:
+    path = tmp_path / (wordlist or "words.txt")
+    if wordlist is None:
+        path.write_text("admin\nlogin\n", encoding="utf-8")
     return FuzzConfig(
         targets=targets,
-        wordlist=wordlist,
+        wordlist=path,
+        scope=lab_scope(),
         rate_per_sec=1000.0,
         max_duration_s=5.0,
         calibration_samples=2,
@@ -32,7 +34,6 @@ async def test_out_of_scope_target_stops_the_whole_run(tmp_path):
 
     result = await fuzz(
         make_config(tmp_path, ["http://127.0.0.1:8888"]),
-        scope=lab_scope(),
         transport=httpx.MockTransport(handler),
     )
 
@@ -52,7 +53,6 @@ async def test_one_bad_target_refuses_the_batch(tmp_path):
 
     result = await fuzz(
         make_config(tmp_path, ["http://127.0.0.1:3000", "http://evil.test/"]),
-        scope=lab_scope(),
         transport=httpx.MockTransport(handler),
     )
 
@@ -62,13 +62,9 @@ async def test_one_bad_target_refuses_the_batch(tmp_path):
 
 
 async def test_scope_is_checked_before_the_wordlist_is_touched(tmp_path):
-    config = FuzzConfig(
-        targets=["http://127.0.0.1:8888"],
-        wordlist=tmp_path / "does-not-exist.txt",
-        rate_per_sec=10.0,
-    )
+    config = make_config(tmp_path, ["http://127.0.0.1:8888"], wordlist="does-not-exist.txt")
 
-    result = await fuzz(config, scope=lab_scope())
+    result = await fuzz(config)
 
     assert result.stopped_reason == "out_of_scope"
 
@@ -82,7 +78,6 @@ async def test_in_scope_target_runs_normally(tmp_path):
 
     result = await fuzz(
         make_config(tmp_path, ["http://127.0.0.1:3000"]),
-        scope=lab_scope(),
         transport=httpx.MockTransport(handler),
     )
 

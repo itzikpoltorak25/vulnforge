@@ -2,11 +2,14 @@
 
 from pydantic import BaseModel, Field, field_validator
 
+from modules.scope.models import Scope
+
 
 class CrawlConfig(BaseModel):
     """Knobs for one crawl."""
 
     start_url: str
+    scope: Scope  # required: a crawl that cannot name its scope does not run
     max_depth: int = Field(default=3, ge=0)
     max_pages: int = Field(default=500, ge=1)
     max_duration_s: float = Field(default=180.0, gt=0)
