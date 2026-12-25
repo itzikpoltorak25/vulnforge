@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-StopReason = Literal["exhausted", "max_requests", "time_budget"]
+StopReason = Literal["exhausted", "max_requests", "time_budget", "out_of_scope"]
 
 
 class Hit(BaseModel):
@@ -34,3 +34,4 @@ class FuzzResult(BaseModel):
     requests_sent: int = 0
     filtered: int = 0
     stopped_reason: StopReason = "exhausted"
+    denied: list[str] = Field(default_factory=list)
