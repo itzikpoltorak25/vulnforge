@@ -2,11 +2,15 @@
 
 import argparse
 import asyncio
+import sys
 from pathlib import Path
 
 from modules.fuzzer.config import DEFAULT_WORDLIST, FuzzConfig
 from modules.fuzzer.fuzzer import fuzz
 from modules.fuzzer.wordlist import WordlistError, load_words
+from modules.scope.scope import ScopeError, load_scope
+
+EXIT_OUT_OF_SCOPE = 2
 
 
 def show_wordlists() -> int:
@@ -26,6 +30,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m modules.fuzzer")
     parser.add_argument("--target", action="append", metavar="URL")
     parser.add_argument("--rate", type=float, metavar="REQ_PER_SEC")
+    parser.add_argument(
+        "--scope",
+        default="scope.toml",
+        metavar="PATH",
+        help="scope file the targets must appear in (default: scope.toml)",
+    )
     parser.add_argument("--max-requests", type=int, default=None, metavar="N")
     parser.add_argument("--max-duration", type=float, default=None, metavar="SECONDS")
     parser.add_argument("--wordlist", default=str(DEFAULT_WORDLIST))
@@ -43,6 +53,12 @@ def main(argv: list[str] | None = None) -> int:
     if not args.target or args.rate is None:
         parser.error("--target and --rate are required")
 
+    try:
+        scope = load_scope(args.scope)
+    except ScopeError as exc:
+        print(f"scope error: {exc}", file=sys.stderr)
+        return EXIT_OUT_OF_SCOPE
+
     config = FuzzConfig(
         targets=args.target,
         wordlist=args.wordlist,
@@ -53,11 +69,19 @@ def main(argv: list[str] | None = None) -> int:
         concurrency=args.concurrency,
         calibration_samples=args.calibration,
     )
-    result = asyncio.run(fuzz(config))
+    result = asyncio.run(fuzz(config, scope=scope))
 
     if args.json:
         print(result.model_dump_json(indent=2))
+        if result.stopped_reason == "out_of_scope":
+            return EXIT_OUT_OF_SCOPE
         return 0
+
+    if result.stopped_reason == "out_of_scope":
+        for note in result.denied:
+            print(f"out of scope: {note}", file=sys.stderr)
+        print(f"scope file: {Path(args.scope).resolve()}", file=sys.stderr)
+        return EXIT_OUT_OF_SCOPE
 
     print(
         f"{len(result.hits)} hits, {result.filtered} filtered, "
@@ -67,6 +91,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"  wordlist: {Path(config.wordlist).name}")
     for hit in result.hits:
         print(f"  {hit.status} {hit.length:>7} {hit.url}")
+    for note in result.denied:
+        print(f"denied: {note}", file=sys.stderr)
     return 0
 
 

@@ -1,0 +1,20 @@
+# Scope: what a scan is allowed to touch. Nothing outside these rules is ever
+# requested — the check happens before the request leaves the process.
+#
+# Copy to scope.toml and edit. scope.toml is gitignored: a real engagement's
+# scope names a client's hosts and does not belong in a public repo.
+
+# Local labs only. Juice Shop on 3000 is in; crAPI on 8888 is not.
+[[targets]]
+host = "127.0.0.1"
+ports = [3000]
+schemes = ["http"]
+
+# A wildcard rule looks like host = "*.example.com" (subdomains only).
+# Omit `ports` to allow any port, or `schemes` to allow http and https.
+
+[limits]
+# Optional. The modules also take these on the command line; values here are
+# the engagement's own ceiling and should not be exceeded by a scan.
+rate_per_sec = 10
+max_duration_s = 1200

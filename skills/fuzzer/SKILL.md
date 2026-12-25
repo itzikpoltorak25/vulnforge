@@ -17,6 +17,27 @@ python -m modules.fuzzer --target https://t.test/api \
 
 Multiple `--target` flags for multiple directories. `--json` dumps the result.
 
+## Scope is enforced, not advisory
+
+`--scope` defaults to `scope.toml` and the run will not start without it.
+Targets are checked before the wordlist is even read, so an out-of-scope
+target costs nothing:
+
+```
+$ python -m modules.fuzzer --target http://127.0.0.1:8888 --rate 20
+out of scope: http://127.0.0.1:8888 — no target rule matches 127.0.0.1:8888 (http)
+scope file: /opt/data/projects/vulnforge/scope.toml
+$ echo $?
+2
+```
+
+One bad target refuses the whole batch rather than scanning the good ones
+alone — a scope violation means the operator's config is wrong, not that the
+run should be quietly trimmed.
+
+Enforcement is structural: `fuzz()` wraps the transport in `ScopeTransport`,
+so nothing reaches the wire without passing the allowlist.
+
 `--show-wordlists` prints the bundled lists with their entry counts and which
 one the CLI falls back to. Entry counts are what a run actually walks: comments
 and duplicates are dropped when the file loads.

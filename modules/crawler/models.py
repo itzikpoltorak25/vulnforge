@@ -5,7 +5,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 SourceKind = Literal["seed", "html", "js", "redirect"]
-StopReason = Literal["exhausted", "max_pages", "time_budget"]
+StopReason = Literal["exhausted", "max_pages", "time_budget", "out_of_scope"]
 
 
 class Endpoint(BaseModel):
@@ -37,3 +37,4 @@ class CrawlResult(BaseModel):
     requests: list[RequestLog] = Field(default_factory=list)
     pages_fetched: int = 0
     stopped_reason: StopReason = "exhausted"
+    denied: list[str] = Field(default_factory=list)

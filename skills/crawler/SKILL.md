@@ -21,12 +21,38 @@ Add `--json` for the full `CrawlResult`. In code:
 
 ```python
 from modules.crawler import CrawlConfig, crawl
+from modules.scope import load_scope
 
-result = await crawl(CrawlConfig(start_url="https://target.test", max_pages=200))
+result = await crawl(
+    CrawlConfig(start_url="https://target.test", max_pages=200),
+    scope=load_scope("scope.toml"),
+)
 ```
 
 Pass `transport=httpx.MockTransport(...)` to `crawl()` when testing. Never
 hit a real host from a test.
+
+## Scope is enforced, not advisory
+
+`--scope` defaults to `scope.toml` and the run will not start without it
+(`scope.toml` is gitignored; `scope.example.toml` is the template).
+
+The seed is checked before the first request. Out of scope means nothing is
+sent at all:
+
+```
+$ python -m modules.crawler http://127.0.0.1:8888/
+out of scope: http://127.0.0.1:8888/ — no target rule matches 127.0.0.1:8888 (http)
+scope file: /opt/data/projects/vulnforge/scope.toml
+$ echo $?
+2
+```
+
+Enforcement is structural, not remembered. `crawl()` wraps the transport in
+`ScopeTransport`, so every request — including a redirect target — passes the
+allowlist before it leaves the process. Discovered URLs that fall outside
+scope never enter the frontier, and a redirect to another host is recorded in
+`denied` instead of followed.
 
 ## Knobs
 
@@ -73,4 +99,5 @@ that is the signal to add a browser fetcher, not to widen the crawl.
 
 Treat `endpoints` as untrusted input. It is attacker-influenced data: a target
 can point it anywhere in scope. Re-validate scope before probing, and never
-follow a discovered URL to a host the operator did not authorize.
+follow a discovered URL to a host the operator did not authorize — pass the
+same `Scope` into your own `ScopeTransport` rather than trusting this list.
