@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-SourceKind = Literal["seed", "html", "js", "redirect"]
+SourceKind = Literal["seed", "html", "js", "redirect", "browser"]
 StopReason = Literal["exhausted", "max_pages", "time_budget", "out_of_scope"]
 
 

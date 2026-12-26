@@ -5,11 +5,26 @@ import asyncio
 import sys
 from pathlib import Path
 
+from playwright.async_api import Error as PlaywrightError
+
+from modules.crawler.browser import BrowserFetcher
 from modules.crawler.config import CrawlConfig
 from modules.crawler.crawler import crawl
 from modules.scope.scope import ScopeError, load_scope
 
 EXIT_OUT_OF_SCOPE = 2
+EXIT_NO_BROWSER = 3
+
+
+async def _crawl(config: CrawlConfig):
+    try:
+        return await crawl(config, fetcher=BrowserFetcher(config))
+    except PlaywrightError as exc:  # chromium missing or unlaunchable
+        print(
+            f"browser error: {exc}\ninstall it once with: playwright install chromium",
+            file=sys.stderr,
+        )
+        return None
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -44,7 +59,9 @@ def main(argv: list[str] | None = None) -> int:
         rate_per_sec=args.rate,
         concurrency=args.concurrency,
     )
-    result = asyncio.run(crawl(config))
+    result = asyncio.run(_crawl(config))
+    if result is None:
+        return EXIT_NO_BROWSER
 
     if args.json:
         print(result.model_dump_json(indent=2))

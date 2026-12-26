@@ -8,40 +8,16 @@ import httpx
 
 from modules.crawler import extract, js
 from modules.crawler.config import CrawlConfig
-from modules.crawler.fetcher import FetchedPage, Fetcher
+from modules.crawler.fetcher import (
+    JS_SUFFIXES,
+    STATIC_SUFFIXES,
+    FetchedPage,
+    Fetcher,
+    PageFetcher,
+)
 from modules.crawler.frontier import Frontier, normalize, query_params
 from modules.crawler.models import CrawlResult, Endpoint, SourceKind, StopReason
 from modules.scope.transport import ScopeTransport
-
-JS_SUFFIXES = (".js", ".mjs", ".cjs")
-
-# Files a browser loads to render the page: never fetched, never reported. The
-# crawler's job is application surface, and the fuzzer's file lists already
-# hunt for artefacts. Downloads (.zip, .sql, .pdf) are not in here — those are
-# findings, not noise.
-STATIC_SUFFIXES = (
-    ".css",
-    ".map",
-    ".png",
-    ".jpg",
-    ".jpeg",
-    ".gif",
-    ".webp",
-    ".svg",
-    ".ico",
-    ".bmp",
-    ".avif",
-    ".woff",
-    ".woff2",
-    ".ttf",
-    ".otf",
-    ".eot",
-    ".mp4",
-    ".webm",
-    ".mp3",
-    ".wav",
-    ".ogg",
-)
 
 
 def _page_kind(page: FetchedPage) -> str:
@@ -56,7 +32,10 @@ def _page_kind(page: FetchedPage) -> str:
 
 
 async def crawl(
-    config: CrawlConfig, *, transport: httpx.AsyncBaseTransport | None = None
+    config: CrawlConfig,
+    *,
+    transport: httpx.AsyncBaseTransport | None = None,
+    fetcher: PageFetcher | None = None,
 ) -> CrawlResult:
     """Crawl one site and return every endpoint found, plus a request log."""
     start = normalize(config.start_url) or config.start_url
@@ -68,18 +47,25 @@ async def crawl(
         result.stopped_reason = "out_of_scope"
         result.denied.append(f"{start} — {verdict.reason}")
         return result
-    guard = ScopeTransport(scope, transport)
-    transport = guard
+    if fetcher is None:
+        fetcher = Fetcher(config, transport=ScopeTransport(scope, transport))
 
     frontier = Frontier(start, max_depth=config.max_depth)
     frontier.push(start, depth=0, parent=None)
     result.endpoints.append(Endpoint(url=start, source="seed", depth=0))
+    reported: set[str] = {start}  # one endpoint per URL, whatever revealed it
 
     deadline = time.monotonic() + config.max_duration_s
     stopped: StopReason = "exhausted"
 
     def record(
-        url: str, *, source: SourceKind, depth: int, parent: str, method: str | None = None
+        url: str,
+        *,
+        source: SourceKind,
+        depth: int,
+        parent: str,
+        method: str | None = None,
+        fetchable: bool = True,
     ) -> None:
         canonical = normalize(url)
         if canonical is None:
@@ -91,33 +77,26 @@ async def crawl(
             # Parsed for the routes inside it, but a bundle is not a target.
             frontier.push(url, depth=depth, parent=parent)
             return
-        if path.endswith(STATIC_SUFFIXES):
+        if path.endswith(STATIC_SUFFIXES) or canonical in reported:
             return
-        if "EXPR" in canonical:  # runtime-built route: reportable, not fetchable
-            result.endpoints.append(
-                Endpoint(
-                    url=canonical,
-                    source=source,
-                    depth=depth,
-                    parent=parent,
-                    method=method,
-                    query_params=query_params(canonical),
-                )
-            )
+        reported.add(canonical)
+        endpoint = Endpoint(
+            url=canonical,
+            source=source,
+            depth=depth,
+            parent=parent,
+            method=method,
+            query_params=query_params(canonical),
+        )
+        if not fetchable or "EXPR" in canonical:
+            # Reportable, not fetchable: runtime-built routes and the calls a
+            # page makes itself. Requesting them would be a different request.
+            result.endpoints.append(endpoint)
             return
         if frontier.push(url, depth=depth, parent=parent):
-            result.endpoints.append(
-                Endpoint(
-                    url=canonical,
-                    source=source,
-                    depth=depth,
-                    parent=parent,
-                    method=method,
-                    query_params=query_params(canonical),
-                )
-            )
+            result.endpoints.append(endpoint)
 
-    async with Fetcher(config, transport=transport) as fetcher:
+    async with fetcher as fetcher:
         while True:
             if result.pages_fetched >= config.max_pages:
                 stopped = "max_pages"
@@ -147,6 +126,17 @@ async def crawl(
                         depth=item.depth + 1,
                         parent=item.url,
                     )
+                # Requests the page made itself: the surface a static parse
+                # cannot see. Recorded, never re-requested.
+                for found_url, found_method in page.discovered:
+                    record(
+                        found_url,
+                        source="browser",
+                        depth=item.depth + 1,
+                        parent=page.final_url,
+                        method=found_method,
+                        fetchable=False,
+                    )
                 if not page.ok or page.text is None:
                     continue
 
@@ -172,5 +162,5 @@ async def crawl(
                         )
 
     result.stopped_reason = stopped
-    result.denied.extend(guard.denied)
+    result.denied.extend(fetcher.denied)
     return result

@@ -17,15 +17,23 @@ Smoke run, human or agent driven:
 python -m modules.crawler https://target.test --max-pages 200 --rate 5
 ```
 
-Add `--json` for the full `CrawlResult`. In code:
+The CLI crawls with Chromium by default, so a client-rendered app is actually
+visited. One-time install, and exit code 3 means it is missing:
+
+```
+playwright install chromium
+```
+
+Add `--json` for the full `CrawlResult`. In code (the library default stays
+plain HTTP so tests and callers do not need a browser):
 
 ```python
 from modules.crawler import CrawlConfig, crawl
+from modules.crawler.browser import BrowserFetcher
 from modules.scope import load_scope
 
-result = await crawl(
-    CrawlConfig(start_url="https://target.test", max_pages=200, scope=load_scope("scope.toml"))
-)
+config = CrawlConfig(start_url="https://target.test", max_pages=200, scope=load_scope("scope.toml"))
+result = await crawl(config, fetcher=BrowserFetcher(config))  # drop fetcher= for plain HTTP
 ```
 
 `scope` is a required field of `CrawlConfig`, not an optional argument — a
@@ -85,14 +93,22 @@ segment replaced by a wordlist entry.
 
 ## Boundaries
 
-No browser, no rendering. JavaScript is parsed, never executed. That means:
+Two fetchers, one crawl loop. `BrowserFetcher` renders documents in Chromium and
+hands files (bundles, downloads) to plain HTTP — rendering a `.js` gives you
+Chromium's wrapper, not JavaScript. The loop only needs `fetch()` and `denied`,
+so either fetcher drops in.
 
-- URLs assembled from server responses are invisible.
-- Bundles served only after login are invisible. There is no auth support yet.
+Still out of reach:
+
+- URLs assembled from server responses after a redirect chain the browser
+  short-circuits.
+- Bundles served only after login. There is no auth support yet.
 - Forms are recorded with their method but only ever fetched with GET.
 
-When a target's endpoint count looks wrong for what the app visibly does,
-that is the signal to add a browser fetcher, not to widen the crawl.
+Scope is enforced twice under the browser: `page.route` aborts off-scope
+subresources before Chromium sends them, and the HTTP side keeps its
+`ScopeTransport`. A browser that could follow an off-host XHR would quietly
+break the one guarantee this project makes.
 
 ## What counts as an endpoint
 

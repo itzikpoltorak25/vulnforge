@@ -5,7 +5,8 @@ crawl loop.
 """
 
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Protocol
 
 import httpx
 from aiolimiter import AsyncLimiter
@@ -16,6 +17,40 @@ from modules.crawler.models import RequestLog
 MAX_BODY_BYTES = 5_000_000  # minified bundles and fat HTML pages get truncated
 TEXTUAL_PREFIXES = ("text/", "application/json", "application/xml", "application/javascript")
 
+JS_SUFFIXES = (".js", ".mjs", ".cjs")
+
+# Files a browser loads to render the page: never fetched, never reported. The
+# crawler's job is application surface, and the fuzzer's file lists already
+# hunt for artefacts. Downloads (.zip, .sql, .pdf) are not in here — those are
+# findings, not noise.
+STATIC_SUFFIXES = (
+    ".css",
+    ".map",
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".gif",
+    ".webp",
+    ".svg",
+    ".ico",
+    ".bmp",
+    ".avif",
+    ".woff",
+    ".woff2",
+    ".ttf",
+    ".otf",
+    ".eot",
+    ".mp4",
+    ".webm",
+    ".mp3",
+    ".wav",
+    ".ogg",
+)
+
+# What a browser fetcher renders. Everything else is a file, and rendering a
+# file gives you Chromium's wrapper around it instead of its bytes.
+DOCUMENT_SUFFIXES = ("", ".html", ".htm", ".php", ".asp", ".aspx", ".jsp", ".do", ".action")
+
 
 @dataclass(slots=True)
 class FetchedPage:
@@ -25,6 +60,8 @@ class FetchedPage:
     content_type: str
     text: str | None
     error: str | None = None
+    # Requests the page itself made (XHR/fetch), which no static parse can see.
+    discovered: list[tuple[str, str]] = field(default_factory=list)
 
     @property
     def ok(self) -> bool:
@@ -36,8 +73,22 @@ def _is_textual(content_type: str) -> bool:
     return any(base.startswith(p) for p in TEXTUAL_PREFIXES)
 
 
+class PageFetcher(Protocol):
+    """The seam the crawl loop depends on: HTTP today, Chromium for documents."""
+
+    @property
+    def denied(self) -> list[str]: ...
+
+    async def __aenter__(self) -> "PageFetcher": ...
+
+    async def __aexit__(self, *exc_info: object) -> None: ...
+
+    async def fetch(self, url: str, *, depth: int = 0) -> tuple[FetchedPage, RequestLog]: ...
+
+
 class Fetcher:
     def __init__(self, config: CrawlConfig, *, transport: httpx.AsyncBaseTransport | None = None):
+        self._transport = transport
         self._client = httpx.AsyncClient(
             headers={"User-Agent": config.user_agent},
             timeout=config.timeout_s,
@@ -52,6 +103,11 @@ class Fetcher:
 
     async def __aenter__(self) -> "Fetcher":
         return self
+
+    @property
+    def denied(self) -> list[str]:
+        """URLs the scope gate refused, when the transport is a gate."""
+        return getattr(self._transport, "denied", [])
 
     async def __aexit__(self, *exc_info: object) -> None:
         await self.aclose()
