@@ -70,7 +70,11 @@ def main(argv: list[str] | None = None) -> int:
         concurrency=args.concurrency,
         calibration_samples=args.calibration,
     )
-    result = asyncio.run(fuzz(config))
+
+    def show_progress(line: str) -> None:
+        print(line, file=sys.stderr, flush=True)
+
+    result = asyncio.run(fuzz(config, progress=None if args.json else show_progress))
 
     if args.json:
         print(result.model_dump_json(indent=2))
