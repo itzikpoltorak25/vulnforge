@@ -17,6 +17,7 @@ from modules.crawler.fetcher import (
 )
 from modules.crawler.frontier import Frontier, normalize, query_params
 from modules.crawler.models import CrawlResult, Endpoint, SourceKind, StopReason
+from modules.crawler.robots import Robots, load_robots
 from modules.scope.transport import ScopeTransport
 
 
@@ -57,6 +58,7 @@ async def crawl(
 
     deadline = time.monotonic() + config.max_duration_s
     stopped: StopReason = "exhausted"
+    robots: Robots | None = None
 
     def record(
         url: str,
@@ -79,6 +81,11 @@ async def crawl(
             return
         if path.endswith(STATIC_SUFFIXES) or canonical in reported:
             return
+        if robots is not None and not robots.allows(canonical):
+            # Not fetched, but not forgotten: hidden paths are the interesting
+            # ones, so they land in the result as leads.
+            result.disallowed.append(canonical)
+            return
         reported.add(canonical)
         endpoint = Endpoint(
             url=canonical,
@@ -97,6 +104,8 @@ async def crawl(
             result.endpoints.append(endpoint)
 
     async with fetcher as fetcher:
+        robots = await load_robots(fetcher, start, agent=config.user_agent)
+        fetcher.robots = robots  # the browser checks it per subresource too
         while True:
             if result.pages_fetched >= config.max_pages:
                 stopped = "max_pages"
@@ -163,4 +172,7 @@ async def crawl(
 
     result.stopped_reason = stopped
     result.denied.extend(fetcher.denied)
+    for skipped in fetcher.disallowed:
+        if skipped not in result.disallowed:
+            result.disallowed.append(skipped)
     return result

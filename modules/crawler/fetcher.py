@@ -13,6 +13,7 @@ from aiolimiter import AsyncLimiter
 
 from modules.crawler.config import CrawlConfig
 from modules.crawler.models import RequestLog
+from modules.crawler.robots import Robots
 
 MAX_BODY_BYTES = 5_000_000  # minified bundles and fat HTML pages get truncated
 TEXTUAL_PREFIXES = ("text/", "application/json", "application/xml", "application/javascript")
@@ -76,8 +77,13 @@ def _is_textual(content_type: str) -> bool:
 class PageFetcher(Protocol):
     """The seam the crawl loop depends on: HTTP today, Chromium for documents."""
 
+    robots: "Robots | None"
+
     @property
     def denied(self) -> list[str]: ...
+
+    @property
+    def disallowed(self) -> list[str]: ...
 
     async def __aenter__(self) -> "PageFetcher": ...
 
@@ -87,6 +93,8 @@ class PageFetcher(Protocol):
 
 
 class Fetcher:
+    robots: Robots | None = None
+
     def __init__(self, config: CrawlConfig, *, transport: httpx.AsyncBaseTransport | None = None):
         self._transport = transport
         self._client = httpx.AsyncClient(
@@ -108,6 +116,11 @@ class Fetcher:
     def denied(self) -> list[str]:
         """URLs the scope gate refused, when the transport is a gate."""
         return getattr(self._transport, "denied", [])
+
+    @property
+    def disallowed(self) -> list[str]:
+        """robots.txt is enforced by the crawl loop for this fetcher."""
+        return []
 
     async def __aexit__(self, *exc_info: object) -> None:
         await self.aclose()

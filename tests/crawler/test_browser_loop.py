@@ -23,6 +23,8 @@ class FakeBrowser:
         self.pages = pages
         self.fetched: list[str] = []
         self.denied: list[str] = []
+        self.disallowed: list[str] = []
+        self.robots = None
 
     async def __aenter__(self):
         return self
@@ -59,7 +61,7 @@ async def test_requests_a_page_makes_itself_are_reported_but_not_refetched():
     assert found.source == "browser"
     assert found.method == "GET"
     assert result.pages_fetched == 1  # only the page itself was requested
-    assert fetcher.fetched == [f"{BASE}/"]
+    assert fetcher.fetched == [f"{BASE}/robots.txt", f"{BASE}/"]
 
 
 async def test_post_calls_keep_their_method_and_are_not_replayed():
@@ -132,5 +134,5 @@ async def test_the_http_fetcher_is_still_the_default():
 
     result = await crawl(config(), transport=httpx.MockTransport(handler))
 
-    assert seen == [f"{BASE}/"]  # no browser involved
+    assert seen == [f"{BASE}/robots.txt", f"{BASE}/"]  # no browser involved
     assert result.pages_fetched == 1
