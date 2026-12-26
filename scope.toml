@@ -1,12 +1,18 @@
 # What this scan is allowed to touch. Nothing outside these rules is ever
 # requested — the check happens before the request leaves the process.
 #
-# Currently the local Juice Shop lab only. Add a [[targets]] block per host;
-# `host = "*.example.com"` covers subdomains but not the apex.
+# The local labs only: Juice Shop on 3000, crAPI on 8888. Add a [[targets]]
+# block per host; `host = "*.example.com"` covers subdomains but not the apex.
 
 [[targets]]
 host = "127.0.0.1"
 ports = [3000]
+schemes = ["http"]
+
+# crAPI local lab.
+[[targets]]
+host = "127.0.0.1"
+ports = [8888]
 schemes = ["http"]
 
 [limits]
