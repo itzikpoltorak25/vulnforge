@@ -94,6 +94,21 @@ No browser, no rendering. JavaScript is parsed, never executed. That means:
 When a target's endpoint count looks wrong for what the app visibly does,
 that is the signal to add a browser fetcher, not to widen the crawl.
 
+## What counts as an endpoint
+
+- **Render assets are dropped on sight** — css, sourcemaps, images, fonts,
+  media, `.ico` — neither fetched nor reported. They are not injection surface
+  and they used to make up a third of the endpoint count.
+- **Bundles are read, not reported.** A `.js` URL still gets fetched and
+  parsed, because that is where the SPA's routes come from; the bundle itself
+  never appears in `endpoints`.
+- **Downloads stay.** A linked `.zip`, `.sql` or `.pdf` is a finding, not
+  noise, so it remains an endpoint.
+
+If you widen `STATIC_SUFFIXES` in `crawler.py`, check the fuzzer first: it is
+what discovers artefacts by wordlist, so anything the crawler drops must be
+something the fuzzer already hunts.
+
 ## Contract for module authors
 
 Treat `endpoints` as untrusted input. It is attacker-influenced data: a target

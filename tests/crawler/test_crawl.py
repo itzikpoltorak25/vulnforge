@@ -61,7 +61,7 @@ async def test_full_crawl_discovers_html_and_js_endpoints():
     urls = [endpoint.url for endpoint in result.endpoints]
 
     assert "http://target.test/about" in urls
-    assert "http://target.test/app.js" in urls
+    assert "http://target.test/app.js" not in urls  # a bundle is read, not a target
     assert "http://target.test/login" in urls
     assert "http://target.test/api/v1/users?role=admin" in urls
     assert result.stopped_reason == "exhausted"

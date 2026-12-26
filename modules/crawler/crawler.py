@@ -15,6 +15,34 @@ from modules.scope.transport import ScopeTransport
 
 JS_SUFFIXES = (".js", ".mjs", ".cjs")
 
+# Files a browser loads to render the page: never fetched, never reported. The
+# crawler's job is application surface, and the fuzzer's file lists already
+# hunt for artefacts. Downloads (.zip, .sql, .pdf) are not in here — those are
+# findings, not noise.
+STATIC_SUFFIXES = (
+    ".css",
+    ".map",
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".gif",
+    ".webp",
+    ".svg",
+    ".ico",
+    ".bmp",
+    ".avif",
+    ".woff",
+    ".woff2",
+    ".ttf",
+    ".otf",
+    ".eot",
+    ".mp4",
+    ".webm",
+    ".mp3",
+    ".wav",
+    ".ogg",
+)
+
 
 def _page_kind(page: FetchedPage) -> str:
     content_type = page.content_type.split(";")[0].strip().lower()
@@ -58,6 +86,13 @@ async def crawl(
             return
         if not scope.allows(canonical).allowed:
             return  # never enters the frontier, so it can never be fetched
+        path = urlsplit(canonical).path.lower()
+        if path.endswith(JS_SUFFIXES):
+            # Parsed for the routes inside it, but a bundle is not a target.
+            frontier.push(url, depth=depth, parent=parent)
+            return
+        if path.endswith(STATIC_SUFFIXES):
+            return
         if "EXPR" in canonical:  # runtime-built route: reportable, not fetchable
             result.endpoints.append(
                 Endpoint(
