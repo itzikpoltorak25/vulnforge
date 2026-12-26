@@ -73,17 +73,19 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_OUT_OF_SCOPE
 
     if not args.json:
+        reason = "complete" if result.stopped_reason == "exhausted" else result.stopped_reason
         print(
-            f"{len(result.endpoints)} endpoints, {result.pages_fetched} pages, "
-            f"stopped: {result.stopped_reason}"
+            f"{len(result.endpoints)} endpoints, {result.pages_fetched} pages, crawl {reason}"
         )
         for endpoint in result.endpoints:
             method = f"[{endpoint.method}] " if endpoint.method else ""
             print(f"  d{endpoint.depth} {endpoint.source:<8} {method}{endpoint.url}")
-        for note in result.denied:
-            print(f"denied: {note}", file=sys.stderr)
         for note in result.disallowed:
             print(f"disallowed: {note}", file=sys.stderr)
+        blocked = len(result.denied)
+        if blocked:
+            print(f"blocked: {blocked} out-of-scope requests", file=sys.stderr)
+            print("(--json lists them)", file=sys.stderr)
     return 0
 
 
