@@ -114,7 +114,7 @@ async def fuzz(
                     progress(
                         f"{result.words_done}/{result.words_total} words "
                         f"({result.words_done / result.words_total:.0%}) "
-                        f"{rate:.0f} req/s, {int(elapsed)}s elapsed"
+                        f"{rate:.0f} req/s, {int(elapsed)}s in"
                     )
             if stopped != "exhausted":
                 break
