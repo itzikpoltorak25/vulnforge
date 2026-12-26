@@ -17,6 +17,11 @@ Smoke run, human or agent driven:
 python -m modules.crawler https://target.test --max-pages 200 --rate 5
 ```
 
+Run it through the project's venv — `.venv/bin/python` on Linux and macOS,
+`.venv\Scripts\python` on Windows. Out-of-scope refusals collapse to a count line
+on stderr; the full list is in `--json`. A clean finish prints
+`crawl complete`.
+
 The CLI crawls with Chromium by default, so a client-rendered app is actually
 visited. One-time install, and exit code 3 means it is missing:
 

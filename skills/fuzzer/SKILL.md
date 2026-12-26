@@ -15,7 +15,21 @@ python -m modules.fuzzer --target https://t.test/api \
     --rate 10 --wordlist modules/fuzzer/data/quickhits.txt
 ```
 
+Run it through the project's own interpreter — `.venv/bin/python` on Linux and
+macOS, `.venv\Scripts\python` on Windows — a bare `python` is a different
+environment with no dependencies in it.
+
 Multiple `--target` flags for multiple directories. `--json` dumps the result.
+`--scope` defaults to `scope.toml` in the working directory, so it only needs
+passing when the engagement file lives elsewhere.
+
+Progress goes to stderr every 5s, so a long run is never silent:
+
+```
+118/4751 words (2%) 23 req/s, 5s duration
+```
+
+`--json` turns it off so stdout stays parseable.
 
 ## Scope is enforced, not advisory
 
@@ -72,6 +86,9 @@ in size:
 | `raft-small-files.txt` | 11,424 | Filenames only, almost no directories | The crawl already mapped the tree and you want files inside a known directory |
 | `raft-small-directories.txt` | 20,115 | Directory names | Mapping structure from the site root |
 | `raft-medium-directories.txt` | 29,999 | Directory names, wider set | Only when the scope affords this much for one directory |
+| `DirBuster-2007_directory-list-2.3-small.txt` | 87,649 | Classic DirBuster directory list | A wide directory sweep when the budget allows minutes, not seconds |
+| `DirBuster-2007_directory-list-2.3-medium.txt` | 220,544 | Same list, wider | Overnight lab sweeps only |
+| `DirBuster-2007_directory-list-2.3-big.txt` | 1,273,784 | Everything DirBuster ever shipped | Once, on a lab, with a fast target and nothing else to do |
 
 Decide in this order:
 
@@ -89,6 +106,22 @@ Decide in this order:
 `common.txt` across five directories is 24,000 requests; at 10 req/s that is
 forty minutes of a twenty-minute budget. The list choice is a budget decision
 before it is a taste decision.
+
+## Speed: throughput is the smallest of three ceilings
+
+`throughput = min(rate_per_sec, concurrency / response_time, limiter_ceiling)`
+
+- `--rate` is the mutual allowance, one token per `1/rate` seconds.
+- `--concurrency` is how many requests are in flight; the httpx pool is sized
+  to it. Before that it was 100 no matter what the flag said, so anything
+  above 100 was silently queued.
+- The limiter itself tops out near **875 req/s** in one event loop — asking for
+  `--rate 10000` measures the same as 1000. It cannot go faster.
+- A slow target binds on `concurrency / response_time`. Measure the response
+  time before blaming anything: `curl -o NUL -w "%{time_total}"`.
+
+So: large target latency → raise concurrency. Fast target → the limiter is the
+wall and no flag helps. `--rate 1000 --concurrency 1000` is the practical max.
 
 ## Calibration
 
