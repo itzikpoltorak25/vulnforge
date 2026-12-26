@@ -82,6 +82,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  d{endpoint.depth} {endpoint.source:<8} {method}{endpoint.url}")
         for note in result.denied:
             print(f"denied: {note}", file=sys.stderr)
+        for note in result.disallowed:
+            print(f"disallowed: {note}", file=sys.stderr)
     return 0
 
 

@@ -110,6 +110,23 @@ subresources before Chromium sends them, and the HTTP side keeps its
 `ScopeTransport`. A browser that could follow an off-host XHR would quietly
 break the one guarantee this project makes.
 
+## robots.txt is obeyed, and what it hides is reported
+
+Read once per crawl, before the first page. Disallowed paths are not fetched —
+and not silently dropped either, because the interesting paths are usually the
+hidden ones (`/ftp` on Juice Shop):
+
+```python
+CrawlResult.disallowed  # ["http://127.0.0.1:3000/admin.html", ...]
+```
+
+The seed is the exception: it is fetched because you asked for it. Everything
+below it obeys robots. Under the browser the same rule runs in `page.route`,
+so an XHR to a disallowed path is aborted before Chromium sends it.
+
+Render assets are blocked there too — the browser does not download css, images
+or fonts, since nothing in this crawler looks at them.
+
 ## What counts as an endpoint
 
 - **Render assets are dropped on sight** — css, sourcemaps, images, fonts,

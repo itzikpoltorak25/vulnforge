@@ -132,8 +132,9 @@ async def test_time_budget_stops_the_crawl():
         await asyncio.sleep(0.05)
         return site_handler(request)
 
+    # Budget starts after robots.txt, so give the crawl room for one page.
     result = await crawl(
-        config(max_duration_s=0.01, concurrency=5), transport=httpx.MockTransport(slow_handler)
+        config(max_duration_s=0.06, concurrency=5), transport=httpx.MockTransport(slow_handler)
     )
     assert result.stopped_reason == "time_budget"
     assert result.pages_fetched == 1

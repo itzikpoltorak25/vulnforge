@@ -38,3 +38,5 @@ class CrawlResult(BaseModel):
     pages_fetched: int = 0
     stopped_reason: StopReason = "exhausted"
     denied: list[str] = Field(default_factory=list)
+    # Hidden by robots.txt: not fetched, reported as leads.
+    disallowed: list[str] = Field(default_factory=list)
