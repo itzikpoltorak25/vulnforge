@@ -38,6 +38,12 @@ class Client:
             timeout=config.timeout_s,
             follow_redirects=False,
             transport=transport,
+            # httpx defaults to 100 connections: --concurrency above that was
+            # silently capped and the workers waited in a queue.
+            limits=httpx.Limits(
+                max_connections=config.concurrency,
+                max_keepalive_connections=config.concurrency,
+            ),
         )
         # 1 request per 1/rate seconds: aiolimiter's default burst would spend
         # a whole second's allowance instantly, which is not what a scope rate
