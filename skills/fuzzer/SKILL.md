@@ -11,12 +11,12 @@ site links to; the fuzzer finds what it does not.
 ## Running it
 
 ```
-.venv\Scripts\python -m modules.fuzzer --target https://t.test/api \
+python -m modules.fuzzer --target https://t.test/api \
     --rate 10 --wordlist modules/fuzzer/data/quickhits.txt
 ```
 
-Run it through the project's own interpreter (`.venv\Scripts\python` on
-Windows, `.venv/bin/python` elsewhere) — a bare `python` is a different
+Run it through the project's own interpreter — `.venv/bin/python` on Linux and
+macOS, `.venv\Scripts\python` on Windows — a bare `python` is a different
 environment with no dependencies in it.
 
 Multiple `--target` flags for multiple directories. `--json` dumps the result.
