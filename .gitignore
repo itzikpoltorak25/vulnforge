@@ -1,18 +1,33 @@
-pycache/
-.py[cod]
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
 .venv/
 venv/
+dist/
+build/
+
+# Test and lint caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Local config
 .env
-.env.
+.env.*
 !.env.example
 
+# Scan output
 results/
 evidence/
 *.json.gz
 *.db
 *.sqlite3
 
+# Editor / OS
 .DS_Store
-idea/
+.idea/
 .vscode/
 .zed/
