@@ -2,6 +2,7 @@
 
 import asyncio
 import time
+from collections.abc import Callable
 from urllib.parse import quote
 
 import httpx
@@ -13,6 +14,8 @@ from modules.fuzzer.models import FuzzResult, Hit, StopReason
 from modules.fuzzer.wordlist import load_words
 from modules.scope.transport import ScopeTransport
 
+PROGRESS_EVERY_S = 5.0
+
 
 def _blocked(result: FuzzResult, config: FuzzConfig, deadline: float) -> StopReason | None:
     if config.max_requests is not None and result.requests_sent >= config.max_requests:
@@ -23,7 +26,10 @@ def _blocked(result: FuzzResult, config: FuzzConfig, deadline: float) -> StopRea
 
 
 async def fuzz(
-    config: FuzzConfig, *, transport: httpx.AsyncBaseTransport | None = None
+    config: FuzzConfig,
+    *,
+    transport: httpx.AsyncBaseTransport | None = None,
+    progress: Callable[[str], None] | None = None,
 ) -> FuzzResult:
     targets = [target.rstrip("/") for target in config.targets]
     scope = config.scope
@@ -43,6 +49,8 @@ async def fuzz(
     result.words_total = len(words) * len(targets)
 
     stopped: StopReason = "exhausted"
+    started = time.monotonic()
+    last_report = started
     deadline = (
         float("inf") if config.max_duration_s is None else time.monotonic() + config.max_duration_s
     )
@@ -96,6 +104,17 @@ async def fuzz(
                         continue
                     result.hits.append(
                         Hit(url=response.url, status=response.status, length=response.length)
+                    )
+
+                now = time.monotonic()
+                if progress is not None and now - last_report >= PROGRESS_EVERY_S:
+                    last_report = now
+                    elapsed = now - started
+                    rate = result.words_done / elapsed if elapsed else 0.0
+                    progress(
+                        f"{result.words_done}/{result.words_total} words "
+                        f"({result.words_done / result.words_total:.0%}) "
+                        f"{rate:.0f} req/s, {int(elapsed)}s elapsed"
                     )
             if stopped != "exhausted":
                 break
