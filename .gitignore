@@ -16,6 +16,3 @@ evidence/
 idea/
 .vscode/
 .zed/
-
-# A real scope file names a client's hosts; keep it out of the repo.
-scope.toml

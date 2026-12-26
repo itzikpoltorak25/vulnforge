@@ -5,6 +5,9 @@ import httpx
 
 from modules.crawler import CrawlConfig
 from modules.crawler.crawler import crawl
+from modules.scope.models import Scope, TargetRule
+
+TARGET_SCOPE = Scope(targets=[TargetRule(host="target.test")])
 
 HOME = """<html><body>
 <a href="/about">about</a>
@@ -42,6 +45,7 @@ def site_transport() -> httpx.MockTransport:
 def config(**overrides) -> CrawlConfig:
     base = {
         "start_url": "http://target.test/",
+        "scope": TARGET_SCOPE,
         "max_depth": 3,
         "max_pages": 500,
         "max_duration_s": 10.0,

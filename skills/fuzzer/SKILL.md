@@ -19,9 +19,10 @@ Multiple `--target` flags for multiple directories. `--json` dumps the result.
 
 ## Scope is enforced, not advisory
 
-`--scope` defaults to `scope.toml` and the run will not start without it.
-Targets are checked before the wordlist is even read, so an out-of-scope
-target costs nothing:
+`--scope` defaults to `scope.toml` (committed, currently the local Juice Shop
+lab). `scope` is a required field of `FuzzConfig`, so an unscoped run cannot
+be constructed. Targets are checked before the wordlist is even read, so an
+out-of-scope target costs nothing:
 
 ```
 $ python -m modules.fuzzer --target http://127.0.0.1:8888 --rate 20
