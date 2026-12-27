@@ -128,6 +128,11 @@ class Fetcher:
     async def aclose(self) -> None:
         await self._client.aclose()
 
+    async def resolve(self, url: str) -> str:
+        """Final URL after redirects, every hop through the scope gate."""
+        response = await self._client.head(url)
+        return str(response.url)
+
     async def fetch(self, url: str, *, depth: int = 0) -> tuple[FetchedPage, RequestLog]:
         started = time.perf_counter()
         page: FetchedPage

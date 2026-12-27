@@ -24,7 +24,7 @@ from modules.crawler.fetcher import (
 )
 from modules.crawler.models import RequestLog
 from modules.crawler.robots import Robots
-from modules.scope.transport import ScopeTransport
+from modules.scope.transport import OutOfScope, ScopeTransport
 
 NETWORK_IDLE_MS = 3_000  # SPAs that poll never go idle; settle or move on
 
@@ -102,13 +102,36 @@ class BrowserFetcher:
             self._disallowed.append(url)
             await route.abort()
             return
-        await route.continue_()
+        async with self._limiter:
+            await route.continue_()
 
     async def fetch(self, url: str, *, depth: int = 0) -> tuple[FetchedPage, RequestLog]:
         if not _is_document(url):
             return await self._http.fetch(url, depth=depth)
 
         assert self._page is not None, "use BrowserFetcher as an async context manager"
+        # Chromium follows a 30x itself and Playwright never routes the new
+        # request, so resolve the chain under the scope gate first.
+        try:
+            await self._http.resolve(url)
+        except OutOfScope:
+            fetched = FetchedPage(
+                url=url,
+                final_url=url,
+                status=None,
+                content_type="",
+                text=None,
+                error="out of scope: redirect target",
+            )
+            return fetched, RequestLog(
+                url=url,
+                status=None,
+                duration_ms=0.0,
+                bytes=0,
+                depth=depth,
+                error=fetched.error,
+            )
+
         seen: list[tuple[str, str]] = []
         page = self._page
         self._current = url

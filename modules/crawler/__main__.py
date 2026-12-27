@@ -38,8 +38,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--max-depth", type=int, default=3)
     parser.add_argument("--max-pages", type=int, default=500)
-    parser.add_argument("--max-duration", type=float, default=180.0, metavar="SECONDS")
-    parser.add_argument("--rate", type=float, default=5.0, metavar="REQ_PER_SEC")
+    parser.add_argument("--max-duration", type=float, default=None, metavar="SECONDS")
+    parser.add_argument("--rate", type=float, default=None, metavar="REQ_PER_SEC")
     parser.add_argument("--concurrency", type=int, default=5)
     parser.add_argument("--json", action="store_true", help="print the full result")
     args = parser.parse_args(argv)
@@ -55,8 +55,12 @@ def main(argv: list[str] | None = None) -> int:
         scope=scope,
         max_depth=args.max_depth,
         max_pages=args.max_pages,
-        max_duration_s=args.max_duration,
-        rate_per_sec=args.rate,
+        max_duration_s=(
+            args.max_duration
+            if args.max_duration is not None
+            else scope.limits.max_duration_s or 180.0
+        ),
+        rate_per_sec=args.rate if args.rate is not None else scope.limits.rate_per_sec or 5.0,
         concurrency=args.concurrency,
     )
     result = asyncio.run(_crawl(config))
@@ -74,9 +78,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if not args.json:
         reason = "complete" if result.stopped_reason == "exhausted" else result.stopped_reason
-        print(
-            f"{len(result.endpoints)} endpoints, {result.pages_fetched} pages, crawl {reason}"
-        )
+        print(f"{len(result.endpoints)} endpoints, {result.pages_fetched} pages, crawl {reason}")
         for endpoint in result.endpoints:
             method = f"[{endpoint.method}] " if endpoint.method else ""
             print(f"  d{endpoint.depth} {endpoint.source:<8} {method}{endpoint.url}")

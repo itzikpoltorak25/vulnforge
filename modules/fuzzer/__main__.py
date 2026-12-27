@@ -50,8 +50,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.show_wordlists:
         return show_wordlists()
-    if not args.target or args.rate is None:
-        parser.error("--target and --rate are required")
+    if not args.target:
+        parser.error("--target is required")
 
     try:
         scope = load_scope(args.scope)
@@ -59,13 +59,19 @@ def main(argv: list[str] | None = None) -> int:
         print(f"scope error: {exc}", file=sys.stderr)
         return EXIT_OUT_OF_SCOPE
 
+    rate = args.rate if args.rate is not None else scope.limits.rate_per_sec
+    if rate is None:
+        parser.error("--rate is required (scope.toml has no [limits] rate_per_sec)")
+
     config = FuzzConfig(
         targets=args.target,
         wordlist=args.wordlist,
         scope=scope,
-        rate_per_sec=args.rate,
+        rate_per_sec=rate,
         max_requests=args.max_requests,
-        max_duration_s=args.max_duration,
+        max_duration_s=(
+            args.max_duration if args.max_duration is not None else scope.limits.max_duration_s
+        ),
         extensions=[e for e in args.ext.split(",") if e],
         concurrency=args.concurrency,
         calibration_samples=args.calibration,
