@@ -39,3 +39,8 @@ def test_results_are_deduped_in_order():
 def test_deeply_nested_source_does_not_raise():
     src = b"const x = " + b'"" + ' * 2000 + b'"/api/deep";'
     assert extract_endpoints(src) == ["/api/deep"]
+
+
+def test_variable_base_keeps_the_path():
+    src = b"const u = this.hostServer + '/api/Address';"
+    assert extract_endpoints(src) == ["/api/Address"]

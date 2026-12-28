@@ -67,6 +67,8 @@ def _looks_like_route(value: str) -> bool:
         return True
     if value.startswith("/"):
         return len(value) > 1
+    if value.startswith("EXPR/"):  # a variable base: hostServer + '/api/x'
+        return True
     return value.startswith(("./", "../"))
 
 
@@ -89,9 +91,11 @@ def extract_endpoints(source: bytes) -> list[str]:
         elif node.type in ("string", "template_string") and not in_concat:
             value = _literal(node, source)
 
-        if value is not None and _looks_like_route(value) and value not in seen:
-            seen.add(value)
-            found.append(value)
+        if value is not None and _looks_like_route(value):
+            value = value.removeprefix("EXPR")  # a variable base is the origin
+            if value not in seen:
+                seen.add(value)
+                found.append(value)
 
         stack.extend(reversed(node.children))
 
