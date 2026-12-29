@@ -5,6 +5,7 @@ description = "Authorized web vulnerability scanner: crawl, verify, locate in so
 requires-python = ">=3.11"
 dependencies = [
     "httpx>=0.29,<0.30",
+    "aiohttp>=3.14,<4",
     "selectolax>=1.0,<2",
     "tree-sitter>=0.27,<0.28",
     "tree-sitter-javascript>=0.25,<0.26",

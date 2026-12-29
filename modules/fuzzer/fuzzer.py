@@ -42,8 +42,7 @@ async def fuzz(
     if result.denied:
         result.stopped_reason = "out_of_scope"
         return result
-    guard = ScopeTransport(scope, transport)
-    transport = guard
+    guard = ScopeTransport(scope, transport) if transport is not None else None
 
     words = load_words(config.wordlist, extensions=config.extensions)
     result.words_total = len(words) * len(targets)
@@ -60,7 +59,7 @@ async def fuzz(
             result.requests.append(log)
         result.requests_sent += len(logs)
 
-    async with Client(config, transport=transport) as client:
+    async with Client(config, transport=guard) as client:
         for target in targets:
             stop = _blocked(result, config, deadline)
             baseline = Baseline()
@@ -120,5 +119,7 @@ async def fuzz(
                 break
 
     result.stopped_reason = stopped
-    result.denied.extend(guard.denied)
+    if guard is not None:
+        result.denied.extend(guard.denied)
+    result.denied.extend(client.denied)
     return result
